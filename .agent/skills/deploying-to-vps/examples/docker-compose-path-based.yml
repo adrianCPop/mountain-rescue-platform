@@ -1,0 +1,45 @@
+version: "3.9"
+
+services:
+  # Example: App accessible at adrianpop.tech/myapp
+  myapp:
+    build: .
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      BASE_PATH: /myapp  # Important: app needs to know its base path
+    labels:
+      # Enable Traefik
+      - "traefik.enable=true"
+      
+      # HTTP Router with path-based routing
+      - "traefik.http.routers.myapp-http.rule=Host(`adrianpop.tech`) && PathPrefix(`/myapp`)"
+      - "traefik.http.routers.myapp-http.entrypoints=web"
+      
+      # HTTPS Router with path-based routing
+      - "traefik.http.routers.myapp.rule=Host(`adrianpop.tech`) && PathPrefix(`/myapp`)"
+      - "traefik.http.routers.myapp.entrypoints=websecure"
+      - "traefik.http.routers.myapp.tls=true"
+      - "traefik.http.routers.myapp.tls.certresolver=mytlschallenge"
+      
+      # Strip the /myapp prefix before forwarding to the container
+      # This middleware removes /myapp so the app receives / instead of /myapp
+      - "traefik.http.middlewares.myapp-stripprefix.stripprefix.prefixes=/myapp"
+      - "traefik.http.routers.myapp.middlewares=myapp-stripprefix"
+      
+      # Service configuration
+      - "traefik.http.services.myapp.loadbalancer.server.port=8080"
+    
+    networks:
+      - traefik-network
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  traefik-network:
+    external: true
+    name: root_default
